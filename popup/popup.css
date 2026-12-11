@@ -1,0 +1,14 @@
+body { width: 340px; margin: 0; padding: 12px; font: 13px system-ui, sans-serif; background: #18181b; color: #efeff1; }
+h1 { font-size: 15px; margin: 0 0 10px; text-align: center; }
+.card { background: #26262c; border-radius: 6px; padding: 10px; margin-bottom: 8px; }
+.card.active { outline: 2px solid #9147ff; }
+.title { font-weight: 600; }
+.sub { color: #adadb8; margin: 2px 0 6px; }
+.bar { height: 8px; background: #3a3a40; border-radius: 4px; overflow: hidden; margin: 4px 0; }
+.bar > div { height: 100%; background: #9147ff; }
+button { width: 100%; padding: 6px; border: 0; border-radius: 4px; background: #9147ff; color: #fff; font-weight: 600; cursor: pointer; }
+button:disabled { background: #3a3a40; cursor: default; }
+#foot { color: #adadb8; font-size: 11px; text-align: center; }
+.empty { text-align: center; color: #adadb8; padding: 16px 0; }
+select{width:100%;margin:4px 0 6px;background:#18181b;color:#efeff1;border:1px solid #3a3a40;border-radius:4px;padding:4px}
+#autorow,#claimrow{display:block;margin:0 0 10px;color:#adadb8}

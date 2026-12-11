@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a970ff"/><stop offset="1" stop-color="#6a2fd0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <!-- bow -->
+  <path d="M64 46 C42 14 20 38 50 46 Z" fill="#fff"/>
+  <path d="M64 46 C86 14 108 38 78 46 Z" fill="#fff"/>
+  <!-- gift -->
+  <rect x="22" y="44" width="84" height="24" rx="6" fill="#fff"/>
+  <rect x="29" y="68" width="70" height="46" rx="6" fill="#fff"/>
+  <rect x="57" y="44" width="14" height="24" fill="#d9c2ff"/>
+  <!-- play -->
+  <path d="M55 77 L55 105 L81 91 Z" fill="#9147ff"/>
+</svg>
