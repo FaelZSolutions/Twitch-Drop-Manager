@@ -74,12 +74,12 @@ test("volume 0 leaves a muted stream muted and is not reported as blocked", () =
   assert.deepStrictEqual([reply.ok, video.muted, video.volume], [true, true, 0]);
 });
 
-test("volume goes through Twitch's own slider, which then sets the video's volume and mute", () => {
+test("volume goes through Twitch's own slider and is audible at once, before Twitch applies it", () => {
   const video = { paused: false, muted: true, volume: 1 };
   const slider = twitchSlider();
   assert.strictEqual(load(video, { slider })({ type: "setVolume", percent: 25 }).ok, true);
   assert.deepStrictEqual(slider.events, [["value", "0.25"], ["input", true]]);
-  assert.deepStrictEqual([video.muted, video.volume], [true, 1]);
+  assert.deepStrictEqual([video.muted, video.volume], [false, 0.25]);
 });
 
 test("a blocked unmute leaves Twitch's slider alone", () => {

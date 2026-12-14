@@ -73,10 +73,12 @@ test("progress log records each drop's change and what every stream was doing", 
   assert.match(bg.store.progressLog[1], /C \/ D 9% \(\+1\) \| ch1 .*playing vol 50 FOCUSED FARMING; ch2 .*playing muted background/);
 });
 
-test("handover mutes the others, then brings every stream back at 1% and resumes it", async () => {
+test("handover lets every stream be heard before focus moves, mutes the others, then brings all back at 1% and resumes", async () => {
   const bg = load({ handover: true });
+  bg.run("chrome.tabs").update = async (id) => { bg.sent.push([id, "focus"]); };
   await bg.send({ type: "farm", tabId: 1 });
-  assert.deepStrictEqual(bg.sent.slice(2), [[1, "setVolume", 1], [2, "setVolume", 0]]);
+  assert.deepStrictEqual(bg.sent.slice(2),
+    [[1, "setVolume", 1], [2, "setVolume", 1], [1, "focus"], [1, "setVolume", 1], [2, "setVolume", 0]]);
   bg.sent.length = 0;
   bg.timers.at(-1)();
   assert.deepStrictEqual(bg.sent.map(([id, type, v]) => [id, type, v]),

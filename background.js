@@ -27,11 +27,16 @@ async function farm(tabId, { focus = true } = {}) {
   // Saved before focusing, so the focus listener sees this tab as already farmed.
   await chrome.storage.local.set({ farmingTabId: tabId });
   const target = tabs.find((t) => t.tabId === tabId);
+  const { handover } = await chrome.storage.local.get("handover");
+  // Chrome pauses a hidden video that has never played audibly and won't let it play
+  // again until its tab is shown, so let the visible stream be heard before focus moves.
+  if (handover && target) {
+    await Promise.all(tabs.map((t) => chrome.tabs.sendMessage(t.tabId, { type: "setVolume", percent: 1 }).catch(() => {})));
+  }
   if (target && focus) {
     await chrome.tabs.update(tabId, { active: true });
     await chrome.windows.update(target.windowId, { focused: true });
   }
-  const { handover } = await chrome.storage.local.get("handover");
   if (handover && target) startHandover(tabs, tabId);
 }
 

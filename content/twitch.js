@@ -63,12 +63,12 @@
       if (p === 0) { video.volume = 0; return { ok: true }; }
     }
     // Twitch's player owns the volume and re-applies its own on any state change,
-    // so drive its React slider (0-1); it then sets volume and mute itself.
+    // so drive its React slider (0-1); it then sets volume and mute itself. It applies
+    // the volume a moment later, so set the same value now so the video is audible at once.
     const slider = document.querySelector('input[data-a-target="player-volume-slider"]');
     if (slider) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(slider, String(p / 100));
       slider.dispatchEvent(new Event("input", { bubbles: true }));
-      return { ok: true };
     }
     video.volume = p / 100;
     if (p > 0) video.muted = false;
