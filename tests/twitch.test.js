@@ -29,9 +29,9 @@ function load(video, { interacted = true, button = null, slider = null, gameLink
     window: { addEventListener() {} },
     navigator: { userActivation: { hasBeenActive: interacted } },
     chrome: { runtime: { sendMessage() {}, onMessage: { addListener: (f) => { listener = f; } } } },
-    setTimeout,
+    setTimeout: (f) => f(),
   });
-  return (msg) => { let reply; listener(msg, null, (r) => { reply = r; }); return reply; };
+  return (msg) => new Promise((resolve) => { if (listener(msg, null, resolve) !== true) resolve(); });
 }
 
 test("farming resumes the stream without touching its audio", () => {
@@ -46,17 +46,24 @@ test("streams that are not farmed are left alone", () => {
   assert.deepStrictEqual([video.paused, video.muted, video.volume], [true, false, 0.4]);
 });
 
-test("setting a volume applies it and unmutes", () => {
+test("setting a volume applies it and unmutes", async () => {
   const video = { paused: false, muted: true, volume: 1 };
-  assert.strictEqual(load(video)({ type: "setVolume", percent: 25 }).ok, true);
+  assert.strictEqual((await load(video)({ type: "setVolume", percent: 25 })).ok, true);
   assert.deepStrictEqual([video.muted, video.volume], [false, 0.25]);
 });
 
-test("does not unmute a page the user never interacted with", () => {
+test("unmutes a page the user never interacted with when Chrome allows it", async () => {
   const video = { paused: false, muted: true, volume: 1 };
-  const reply = load(video, { interacted: false })({ type: "setVolume", percent: 25 });
-  assert.strictEqual(reply.blocked, true);
-  assert.strictEqual(video.muted, true);
+  const slider = twitchSlider();
+  const reply = await load(video, { interacted: false, slider })({ type: "setVolume", percent: 25 });
+  assert.deepStrictEqual([reply.ok, video.muted, video.volume], [true, false, 0.25]);
+  assert.deepStrictEqual(slider.events, [["value", "0.25"], ["input", true]]);
+});
+
+test("reports blocked when an unmute on an untouched page is refused and Twitch mutes again", async () => {
+  const video = { paused: false, volume: 1, get muted() { return true; }, set muted(_) {} };
+  const reply = await load(video, { interacted: false })({ type: "setVolume", percent: 25 });
+  assert.deepStrictEqual([reply.ok, reply.blocked], [false, true]);
 });
 
 test("a rejected play falls back to the player's button, never to muting", async () => {
@@ -68,36 +75,30 @@ test("a rejected play falls back to the player's button, never to muting", async
   assert.deepStrictEqual([clicks, video.muted, video.volume], [1, false, 0.4]);
 });
 
-test("volume 0 leaves a muted stream muted and is not reported as blocked", () => {
+test("volume 0 leaves a muted stream muted and is not reported as blocked", async () => {
   const video = { paused: false, muted: true, volume: 1 };
-  const reply = load(video, { interacted: false })({ type: "setVolume", percent: 0 });
+  const reply = await load(video, { interacted: false })({ type: "setVolume", percent: 0 });
   assert.deepStrictEqual([reply.ok, video.muted, video.volume], [true, true, 0]);
 });
 
-test("volume goes through Twitch's own slider and is audible at once, before Twitch applies it", () => {
+test("volume goes through Twitch's own slider and is audible at once, before Twitch applies it", async () => {
   const video = { paused: false, muted: true, volume: 1 };
   const slider = twitchSlider();
-  assert.strictEqual(load(video, { slider })({ type: "setVolume", percent: 25 }).ok, true);
+  assert.strictEqual((await load(video, { slider })({ type: "setVolume", percent: 25 })).ok, true);
   assert.deepStrictEqual(slider.events, [["value", "0.25"], ["input", true]]);
   assert.deepStrictEqual([video.muted, video.volume], [false, 0.25]);
 });
 
-test("a blocked unmute leaves Twitch's slider alone", () => {
-  const slider = twitchSlider();
-  load({ paused: false, muted: true, volume: 1 }, { interacted: false, slider })({ type: "setVolume", percent: 25 });
-  assert.deepStrictEqual(slider.events, []);
-});
-
-test("reports the game's category slug from the stream's game link", () => {
+test("reports the game's category slug from the stream's game link", async () => {
   const gameLink = { textContent: "Path of Exile 2", getAttribute: () => "/directory/category/path-of-exile-2" };
-  const info = load({ paused: false, muted: false, volume: 1 }, { gameLink })({ type: "getInfo" });
+  const info = await load({ paused: false, muted: false, volume: 1 }, { gameLink })({ type: "getInfo" });
   assert.deepStrictEqual([info.game, info.gameSlug], ["Path of Exile 2", "path-of-exile-2"]);
 });
 
-test("volume 0 on an untouched page does not go through Twitch, which would mute", () => {
+test("volume 0 on an untouched page does not go through Twitch, which would mute", async () => {
   const video = { paused: false, muted: false, volume: 0.5 };
   const slider = { dispatchEvent: () => assert.fail("slider driven") };
-  assert.strictEqual(load(video, { interacted: false, slider })({ type: "setVolume", percent: 0 }).ok, true);
+  assert.strictEqual((await load(video, { interacted: false, slider })({ type: "setVolume", percent: 0 })).ok, true);
   assert.deepStrictEqual([video.muted, video.volume], [false, 0]);
 });
 

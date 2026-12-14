@@ -51,17 +51,17 @@
     keepPlaying();
   }
 
-  // Volume chosen in the popup. Chrome pauses a video that is unmuted before the
-  // user has interacted with its page, so report that instead of unmuting.
+  // Volume chosen in the popup or by the handover. Before the user has interacted with
+  // the page, Chrome may still refuse an unmute (it allows it for sites with high media
+  // engagement); Twitch then mutes again at once, so report blocked if it is still muted.
   function setVolume(percent) {
     const video = document.querySelector("video");
     if (!video) return { ok: false };
     const p = Math.min(100, Math.max(0, percent));
-    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
-      if (p > 0 && video.muted) return { ok: false, blocked: true };
-      // Twitch mutes at 0, which could not be undone here: lower the video only.
-      if (p === 0) { video.volume = 0; return { ok: true }; }
-    }
+    const untouched = navigator.userActivation && !navigator.userActivation.hasBeenActive;
+    // Twitch mutes at 0, which might not be undoable here: lower the video only.
+    if (untouched && p === 0) { video.volume = 0; return { ok: true }; }
+    const unmuting = p > 0 && video.muted;
     // Twitch's player owns the volume and re-applies its own on any state change,
     // so drive its React slider (0-1); it then sets volume and mute itself. It applies
     // the volume a moment later, so set the same value now so the video is audible at once.
@@ -72,7 +72,9 @@
     }
     video.volume = p / 100;
     if (p > 0) video.muted = false;
-    return { ok: true };
+    if (!(untouched && unmuting)) return { ok: true };
+    return new Promise((resolve) => setTimeout(() =>
+      resolve(video.muted ? { ok: false, blocked: true } : { ok: true }), 300));
   }
 
   // Re-check only when focus/visibility changes (no polling).
@@ -90,7 +92,7 @@
     if (msg.type === "getInfo") sendResponse(getInfo());
     else if (msg.type === "setFarming") setFarming(msg.value);
     else if (msg.type === "resume") play();
-    else if (msg.type === "setVolume") sendResponse(setVolume(msg.percent));
+    else if (msg.type === "setVolume") { Promise.resolve(setVolume(msg.percent)).then(sendResponse); return true; }
     else if (msg.type === "reapply") keepPlaying();
   });
 })();
