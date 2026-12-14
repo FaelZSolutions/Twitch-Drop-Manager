@@ -2,10 +2,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const fmt = (m) => (m == null ? "" : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m left` : `${m}m left`);
 
 async function render() {
-  const { tabs, drops = [], dropsUpdated, farmingTabId, map = {}, auto, autoClaim, muteOthers } = await chrome.runtime.sendMessage({ type: "list" });
+  const { tabs, drops = [], dropsUpdated, farmingTabId, map = {}, auto, autoClaim, handover } = await chrome.runtime.sendMessage({ type: "list" });
   document.getElementById("auto").checked = !!auto;
   document.getElementById("autoclaim").checked = !!autoClaim;
-  document.getElementById("muteothers").checked = !!muteOthers;
+  document.getElementById("handover").checked = !!handover;
   const order = queueOf(tabs, drops, map).map((r) => r.tab.tabId);
   const campaigns = [...new Set(drops.map((d) => d.campaign))];
   const list = document.getElementById("list");
@@ -74,7 +74,7 @@ document.getElementById("auto").addEventListener("change", async (e) => {
 
 document.getElementById("autoclaim").addEventListener("change", (e) => chrome.storage.local.set({ autoClaim: e.target.checked }));
 
-document.getElementById("muteothers").addEventListener("change", async (e) => {
-  await chrome.runtime.sendMessage({ type: "setMuteOthers", value: e.target.checked });
+document.getElementById("handover").addEventListener("change", async (e) => {
+  await chrome.runtime.sendMessage({ type: "setHandover", value: e.target.checked });
   render();
 });

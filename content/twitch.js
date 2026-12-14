@@ -1,6 +1,6 @@
 // Runs on every twitch.tv page. Reports channel/game/playback state and
 // keeps the farmed stream playing. Audio changes only when the user asks for them
-// (popup volume, or the opt-in "mute other streams").
+// (popup volume, or the opt-in mute-and-restore handover).
 (() => {
   const RESERVED = new Set(["directory", "drops", "settings", "videos", "downloads", "turbo",
     "subscriptions", "wallet", "friends", "inventory", "search", "u", "p", "popout", "moderator"]);
@@ -32,35 +32,22 @@
 
   let farming = false;
 
-  // Never pauses. Only the farmed stream is resumed.
-  function keepPlaying() {
+  // Never pauses. Only the farmed stream is resumed automatically.
+  function play() {
     const video = document.querySelector("video");
-    if (!farming || !video || !video.paused) return;
+    if (!video || !video.paused) return;
     video.play().catch(() => {
       const btn = document.querySelector('[data-a-target="player-play-pause-button"]');
       if (btn && btn.getAttribute("data-a-player-state") === "paused") btn.click();
     });
   }
 
-  const canUnmute = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
-  let mutedByUs = false;
-
-  // Through Twitch's own button, so the player itself counts as muted.
-  function toggleMute(video) {
-    const btn = document.querySelector('[data-a-target="player-mute-unmute-button"]');
-    if (btn) btn.click();
-    else video.muted = !video.muted;
+  function keepPlaying() {
+    if (farming) play();
   }
 
-  function setFarming(value, muteOthers) {
+  function setFarming(value) {
     farming = value;
-    const video = document.querySelector("video");
-    if (video && muteOthers && !value) {
-      if (!video.muted) { toggleMute(video); mutedByUs = true; }
-    } else if (video && mutedByUs && canUnmute()) {
-      if (video.muted) toggleMute(video);
-      mutedByUs = false;
-    }
     keepPlaying();
   }
 
@@ -96,12 +83,13 @@
 
   // After a reload/navigation, ask whether this tab is the one being farmed.
   chrome.runtime.sendMessage({ type: "whoami" }, (r) => {
-    if (!chrome.runtime.lastError && r) setFarming(r.farming, r.muteOthers);
+    if (!chrome.runtime.lastError && r) setFarming(r.farming);
   });
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.type === "getInfo") sendResponse(getInfo());
-    else if (msg.type === "setFarming") setFarming(msg.value, msg.muteOthers);
+    else if (msg.type === "setFarming") setFarming(msg.value);
+    else if (msg.type === "resume") play();
     else if (msg.type === "setVolume") sendResponse(setVolume(msg.percent));
     else if (msg.type === "reapply") keepPlaying();
   });

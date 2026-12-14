@@ -101,14 +101,8 @@ test("volume 0 on an untouched page does not go through Twitch, which would mute
   assert.deepStrictEqual([video.muted, video.volume], [false, 0]);
 });
 
-test("mute others mutes a non-farmed stream, keeps it playing, and undoes only its own mute", () => {
-  const video = { paused: false, muted: false, volume: 0.4 };
-  const send = load(video);
-  send({ type: "setFarming", value: false, muteOthers: true });
-  assert.deepStrictEqual([video.muted, video.paused], [true, false]);
-  send({ type: "setFarming", value: false, muteOthers: false });
-  assert.strictEqual(video.muted, false);
-  video.muted = true; // muted by the user
-  send({ type: "setFarming", value: true, muteOthers: false });
-  assert.strictEqual(video.muted, true);
+test("resume plays a paused stream that is not farmed", () => {
+  const video = { paused: true, muted: false, volume: 0.01 };
+  load(video)({ type: "resume" });
+  assert.strictEqual(video.paused, false);
 });

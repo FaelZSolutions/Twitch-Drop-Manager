@@ -18,7 +18,7 @@ After updating the code, click the reload icon on the extension's card, then rel
 1. Open your streams, each in its own tab (`twitch.tv/channelname`).
 2. Open `twitch.tv/drops/inventory` in another tab. This is where progress is read from.
 3. Click the extension icon. Each stream shows its game, the matching campaign's drops and a progress bar.
-4. Press **FARM THIS** on a stream. That tab is focused, and resumed if it was paused. Your other streams keep playing, and no tab's volume or mute setting is changed unless you tick **Mute other streams while farming**.
+4. Press **FARM THIS** on a stream. That tab is focused, and resumed if it was paused. Your other streams keep playing, and no tab's volume or mute setting is changed unless you tick **On farm: mute others for 5s, then all at 1%**. That option tries to move drop credit to the chosen stream (experimental); click once in each stream tab so it can be unmuted.
 5. Use the slider or percent box under a stream to set its volume without switching to it. A muted tab you have never clicked in can't be unmuted from the popup (Chrome's autoplay rule).
 
 ### Linking streams to campaigns

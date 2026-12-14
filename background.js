@@ -21,16 +21,34 @@ async function twitchTabs() {
 
 async function farm(tabId, { focus = true } = {}) {
   const tabs = await twitchTabs();
-  const { muteOthers } = await chrome.storage.local.get("muteOthers");
   for (const t of tabs) {
-    await chrome.tabs.sendMessage(t.tabId, { type: "setFarming", value: t.tabId === tabId, muteOthers: !!muteOthers }).catch(() => {});
+    await chrome.tabs.sendMessage(t.tabId, { type: "setFarming", value: t.tabId === tabId }).catch(() => {});
   }
+  // Saved before focusing, so the focus listener sees this tab as already farmed.
+  await chrome.storage.local.set({ farmingTabId: tabId });
   const target = tabs.find((t) => t.tabId === tabId);
   if (target && focus) {
     await chrome.tabs.update(tabId, { active: true });
     await chrome.windows.update(target.windowId, { focused: true });
   }
-  await chrome.storage.local.set({ farmingTabId: tabId });
+  const { handover } = await chrome.storage.local.get("handover");
+  if (handover && target) startHandover(tabs, tabId);
+}
+
+// Opt-in: mute every other stream so Twitch moves drop credit to the chosen one,
+// then bring them all back at 1% so they still count as watched.
+const HANDOVER_MS = 5000; // try longer if the credit does not move
+let handoverTimer;
+function startHandover(tabs, tabId) {
+  const send = (t, msg) => chrome.tabs.sendMessage(t.tabId, msg).catch(() => {});
+  clearTimeout(handoverTimer);
+  for (const t of tabs) send(t, { type: "setVolume", percent: t.tabId === tabId ? 1 : 0 });
+  handoverTimer = setTimeout(() => {
+    for (const t of tabs) {
+      send(t, { type: "setVolume", percent: 1 });
+      send(t, { type: "resume" }); // a muted background player may have paused itself
+    }
+  }, HANDOVER_MS);
 }
 
 // Notify when the farmed stream's drop reaches 100%, and suggest next.
@@ -56,12 +74,12 @@ chrome.storage.onChanged.addListener(async (changes) => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "whoami") {
-    chrome.storage.local.get(["farmingTabId", "muteOthers"]).then(({ farmingTabId, muteOthers }) =>
-      sendResponse({ farming: farmingTabId === sender.tab?.id, muteOthers: !!muteOthers && farmingTabId != null }));
+    chrome.storage.local.get("farmingTabId").then(({ farmingTabId }) =>
+      sendResponse({ farming: farmingTabId === sender.tab?.id }));
     return true;
   }
   if (msg.type === "list") {
-    Promise.all([twitchTabs(), chrome.storage.local.get(["drops", "dropsUpdated", "farmingTabId", "map", "auto", "autoClaim", "muteOthers"])])
+    Promise.all([twitchTabs(), chrome.storage.local.get(["drops", "dropsUpdated", "farmingTabId", "map", "auto", "autoClaim", "handover"])])
       .then(([tabs, st]) => sendResponse({ tabs, ...st }));
     return true;
   }
@@ -69,8 +87,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.notifications.create({ type: "basic", iconUrl: "icons/icon128.png", title: "Drop claimed", message: msg.text || "A drop was claimed automatically." });
     return;
   }
-  if (msg.type === "setMuteOthers") {
-    chrome.storage.local.set({ muteOthers: !!msg.value }).then(async () => {
+  if (msg.type === "setHandover") {
+    chrome.storage.local.set({ handover: !!msg.value }).then(async () => {
       const { farmingTabId } = await chrome.storage.local.get("farmingTabId");
       if (farmingTabId != null) await farm(farmingTabId, { focus: false });
       sendResponse({ ok: true });
