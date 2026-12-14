@@ -11,7 +11,7 @@
     const t = text.match(/%\s*\S+\s+(\d+(?:[.,]\d+)?)\s*([^\d\s,.]+)/);
     if (!t) return null;
     const n = parseFloat(t[1].replace(",", "."));
-    const unit = t[2].toLowerCase();
+    const unit = t[2].toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     const isHours = /^(h|o(re|ra)?$|hr|hour|st(und)?|heure|hora)/.test(unit);
     return Math.round(isHours ? n * 60 : n);
   }
@@ -47,15 +47,20 @@
       let card = wrapper.parentElement;
       let name = txt(card).replace(txt(wrapper), "").trim();
       if (!name && card.parentElement) { card = card.parentElement; name = txt(card).replace(txt(wrapper), "").trim(); }
+      // A finished, unlinked drop puts a "Connect" button inside its card.
+      for (const el of card.querySelectorAll("a, button")) name = name.replace(txt(el), "").trim();
       const camp = campaignOf(card);
       const total = parseTotal(txt(wrapper));
       const hints = [...camp.querySelectorAll("img[alt]")].map((i) => i.alt.trim()).filter(Boolean);
+      // The link text is a localized label ("canal live participant"); its href names the game:
+      // /directory/category/<slug> or the older /directory/game/<name>.
       const catLink = camp.querySelector("a[href*='/directory/category/'], a[href*='/directory/game/']");
+      const slug = catLink && catLink.getAttribute("href").match(/\/directory\/(?:category|game)\/([^/?#]+)/);
       out.push({
         campaign: firstText(camp),
         campaignText: txt(camp).slice(0, 600),
         hints: [...new Set(hints)],
-        game: catLink ? txt(catLink) : null,
+        gameSlug: slug ? decodeURIComponent(slug[1]) : null,
         dropName: name || "Drop",
         percent,
         totalMin: total,

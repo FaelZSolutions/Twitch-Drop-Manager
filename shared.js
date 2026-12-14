@@ -9,7 +9,8 @@ function matchDrops(tab, drops, map = {}) {
   const manual = map[g];
   return drops.filter((d) => {
     if (manual) return d.campaign === manual;
-    if (normName(d.game) === g) return true;
+    // Slugs (e.g. "path-of-exile-2") from both pages' category links; older /directory/game/ links hold the name.
+    if (d.gameSlug && (d.gameSlug === tab.gameSlug || normName(d.gameSlug) === g)) return true;
     if ((d.hints || []).some((h) => normName(h) === g)) return true;
     const hay = normName(d.campaign + " " + d.campaignText);
     return hay.includes(g) || (g.split(" ").length > 1 && hay.split(/\W+/).includes(acronym(tab.game)));

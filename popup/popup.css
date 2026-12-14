@@ -11,7 +11,7 @@ button:disabled { background: #3a3a40; cursor: default; }
 #foot { color: #adadb8; font-size: 11px; text-align: center; }
 .empty { text-align: center; color: #adadb8; padding: 16px 0; }
 select{width:100%;margin:4px 0 6px;background:#18181b;color:#efeff1;border:1px solid #3a3a40;border-radius:4px;padding:4px}
-#autorow,#claimrow{display:block;margin:0 0 10px;color:#adadb8}
+#autorow,#claimrow,#muterow{display:block;margin:0 0 10px;color:#adadb8}
 .volume{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}
 .volume input[type=range]{flex:1;accent-color:#9147ff}
 .volume input[type=number]{width:48px;background:#18181b;color:#efeff1;border:1px solid #3a3a40;border-radius:4px;padding:2px}

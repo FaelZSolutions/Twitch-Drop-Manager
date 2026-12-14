@@ -19,14 +19,15 @@ function load(store = {}) {
           ? [{ id: 2, url: "https://www.twitch.tv/b" }]
           : [{ id: 1, windowId: 10 }, { id: 2, windowId: 10 }]),
         sendMessage: async (id, msg) => {
-          if (msg.type === "getInfo") return { isStream: true };
+          if (msg.type === "getInfo") return { isStream: true, channel: `ch${id}`, paused: false, muted: id === 2, volume: 50 };
           sent.push([id, msg.type, msg.value]);
         },
         update: async (id) => { focused.push(id); },
+        get: async (id) => ({ active: id === 1 }),
         onActivated: event("activated"),
         onRemoved: event("removed"),
       },
-      windows: { update: async () => {}, onFocusChanged: event("window") },
+      windows: { update: async () => {}, get: async () => ({ focused: true }), onFocusChanged: event("window") },
       storage: {
         local: { get: async () => ({ ...store }), set: async (v) => { Object.assign(store, v); } },
         onChanged: event("storage"),
@@ -37,7 +38,7 @@ function load(store = {}) {
   });
   vm.runInContext(read("background.js"), context);
   const send = (msg, sender = {}) => new Promise((resolve) => on.message(msg, sender, resolve));
-  return { send, on, sent, focused, store };
+  return { send, on, sent, focused, store, run: (code) => vm.runInContext(code, context) };
 }
 
 test("FARM THIS only tells each stream whether it is farmed, and focuses the chosen one", async () => {
@@ -59,4 +60,14 @@ test("switching to another stream yourself farms it without moving focus", async
 test("whoami answers false, not farmed, before farming has started", async () => {
   const reply = await load().send({ type: "whoami" }, { tab: { id: 1 } });
   assert.strictEqual(reply.farming, false);
+});
+
+test("progress log records each drop's change and what every stream was doing", async () => {
+  const bg = load({ farmingTabId: 1, drops: [{ campaign: "C", dropName: "D", percent: 8 }] });
+  await bg.run("logProgress()");
+  bg.store.drops = [{ campaign: "C", dropName: "D", percent: 9 }];
+  await bg.run("logProgress()");
+  await bg.run("logProgress()"); // unchanged within a minute: not repeated
+  assert.strictEqual(bg.store.progressLog.length, 2);
+  assert.match(bg.store.progressLog[1], /C \/ D 9% \(\+1\) \| ch1 .*playing vol 50 FOCUSED FARMING; ch2 .*playing muted background/);
 });

@@ -21,8 +21,9 @@ async function twitchTabs() {
 
 async function farm(tabId, { focus = true } = {}) {
   const tabs = await twitchTabs();
+  const { muteOthers } = await chrome.storage.local.get("muteOthers");
   for (const t of tabs) {
-    await chrome.tabs.sendMessage(t.tabId, { type: "setFarming", value: t.tabId === tabId }).catch(() => {});
+    await chrome.tabs.sendMessage(t.tabId, { type: "setFarming", value: t.tabId === tabId, muteOthers: !!muteOthers }).catch(() => {});
   }
   const target = tabs.find((t) => t.tabId === tabId);
   if (target && focus) {
@@ -35,6 +36,7 @@ async function farm(tabId, { focus = true } = {}) {
 // Notify when the farmed stream's drop reaches 100%, and suggest next.
 chrome.storage.onChanged.addListener(async (changes) => {
   if (changes.drops || changes.map) autoTick();
+  if (changes.dropsUpdated) logProgress();
   if (!changes.drops) return;
   const { farmingTabId, map } = await chrome.storage.local.get(["farmingTabId", "map"]);
   if (farmingTabId == null) return;
@@ -54,18 +56,26 @@ chrome.storage.onChanged.addListener(async (changes) => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "whoami") {
-    chrome.storage.local.get("farmingTabId").then(({ farmingTabId }) =>
-      sendResponse({ farming: farmingTabId === sender.tab?.id }));
+    chrome.storage.local.get(["farmingTabId", "muteOthers"]).then(({ farmingTabId, muteOthers }) =>
+      sendResponse({ farming: farmingTabId === sender.tab?.id, muteOthers: !!muteOthers && farmingTabId != null }));
     return true;
   }
   if (msg.type === "list") {
-    Promise.all([twitchTabs(), chrome.storage.local.get(["drops", "dropsUpdated", "farmingTabId", "map", "auto", "autoClaim"])])
+    Promise.all([twitchTabs(), chrome.storage.local.get(["drops", "dropsUpdated", "farmingTabId", "map", "auto", "autoClaim", "muteOthers"])])
       .then(([tabs, st]) => sendResponse({ tabs, ...st }));
     return true;
   }
   if (msg.type === "claimed") {
     chrome.notifications.create({ type: "basic", iconUrl: "icons/icon128.png", title: "Drop claimed", message: msg.text || "A drop was claimed automatically." });
     return;
+  }
+  if (msg.type === "setMuteOthers") {
+    chrome.storage.local.set({ muteOthers: !!msg.value }).then(async () => {
+      const { farmingTabId } = await chrome.storage.local.get("farmingTabId");
+      if (farmingTabId != null) await farm(farmingTabId, { focus: false });
+      sendResponse({ ok: true });
+    });
+    return true;
   }
   if (msg.type === "setAuto") {
     chrome.storage.local.set({ auto: !!msg.value }).then(() => autoTick(true).then(() => sendResponse({ ok: true })));
@@ -141,3 +151,39 @@ async function autoTick(force = false) {
   } finally { ticking = false; }
 }
 chrome.tabs.onRemoved.addListener(() => setTimeout(autoTick, 500));
+
+// --- Progress log for the debug dump: which drops moved, and what every stream
+// was doing at the time. One line per inventory read with a change, or per minute. ---
+const LOG_LINES = 300;
+
+async function logProgress() {
+  const { drops = [], progressLog = [], lastLog = {}, farmingTabId } =
+    await chrome.storage.local.get(["drops", "progressLog", "lastLog", "farmingTabId"]);
+  if (!drops.length) return; // page still rendering
+  const percents = Object.fromEntries(drops.map((d) => [`${d.campaign} / ${d.dropName}`, d.percent]));
+  const now = Date.now();
+  const unchanged = JSON.stringify(percents) === JSON.stringify(lastLog.percents);
+  if (unchanged && now - lastLog.time < 60000) return;
+
+  const progress = Object.entries(percents).map(([name, p]) => {
+    const before = lastLog.percents?.[name];
+    return `${name} ${p}%${before == null ? "" : ` (${p >= before ? "+" : ""}${p - before})`}`;
+  });
+  const streams = [];
+  for (const t of await twitchTabs()) {
+    const tab = await chrome.tabs.get(t.tabId);
+    const win = await chrome.windows.get(t.windowId);
+    streams.push([
+      `${t.channel} [${t.gameSlug || t.game}]`,
+      t.paused ? "paused" : "playing",
+      t.muted ? "muted" : `vol ${t.volume}`,
+      tab.active && win.focused ? "FOCUSED" : tab.active ? "visible" : "background",
+      t.tabId === farmingTabId ? "FARMING" : "",
+    ].join(" ").trim());
+  }
+  const line = `${new Date(now).toLocaleTimeString()} | ${progress.join("; ")} | ${streams.join("; ")}`;
+  await chrome.storage.local.set({
+    progressLog: [...progressLog, line].slice(-LOG_LINES),
+    lastLog: { percents, time: now },
+  });
+}

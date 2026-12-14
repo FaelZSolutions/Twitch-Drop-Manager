@@ -18,12 +18,12 @@ After updating the code, click the reload icon on the extension's card, then rel
 1. Open your streams, each in its own tab (`twitch.tv/channelname`).
 2. Open `twitch.tv/drops/inventory` in another tab. This is where progress is read from.
 3. Click the extension icon. Each stream shows its game, the matching campaign's drops and a progress bar.
-4. Press **FARM THIS** on a stream. That tab is focused, and resumed if it was paused. Your other streams keep playing, and no tab's volume or mute setting is changed.
+4. Press **FARM THIS** on a stream. That tab is focused, and resumed if it was paused. Your other streams keep playing, and no tab's volume or mute setting is changed unless you tick **Mute other streams while farming**.
 5. Use the slider or percent box under a stream to set its volume without switching to it. A muted tab you have never clicked in can't be unmuted from the popup (Chrome's autoplay rule).
 
 ### Linking streams to campaigns
 
-The inventory page doesn't say which game a campaign belongs to, so the extension guesses by comparing the stream's game name with the campaign text. If a stream shows "No matching campaign found" (for example "Path of Exile 2" vs a campaign called "PoE 2 …"), use the **Link a campaign…** dropdown on its card. The choice is remembered.
+The extension matches a campaign to a stream using the game category link on both pages. It also compares the stream's game name with the campaign text. If a stream shows "No matching campaign found" (for example "Path of Exile 2" vs a campaign called "PoE 2 …"), use the **Link a campaign…** dropdown on its card. The choice is remembered.
 
 ### Auto farm
 

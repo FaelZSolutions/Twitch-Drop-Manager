@@ -2,9 +2,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const fmt = (m) => (m == null ? "" : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m left` : `${m}m left`);
 
 async function render() {
-  const { tabs, drops = [], dropsUpdated, farmingTabId, map = {}, auto, autoClaim } = await chrome.runtime.sendMessage({ type: "list" });
+  const { tabs, drops = [], dropsUpdated, farmingTabId, map = {}, auto, autoClaim, muteOthers } = await chrome.runtime.sendMessage({ type: "list" });
   document.getElementById("auto").checked = !!auto;
   document.getElementById("autoclaim").checked = !!autoClaim;
+  document.getElementById("muteothers").checked = !!muteOthers;
   const order = queueOf(tabs, drops, map).map((r) => r.tab.tabId);
   const campaigns = [...new Set(drops.map((d) => d.campaign))];
   const list = document.getElementById("list");
@@ -59,8 +60,8 @@ document.getElementById("list").addEventListener("input", async (e) => {
   if (res.ok && percent > 0) row.querySelector("span").textContent = "🔊";
 });
 document.getElementById("dump").addEventListener("click", async (e) => {
-  const { debugDump, drops } = await chrome.storage.local.get(["debugDump", "drops"]);
-  await navigator.clipboard.writeText(`scraped:\n${JSON.stringify(drops, null, 1)}\n\n${debugDump || "no dump yet - open the inventory page"}`);
+  const { debugDump, drops, progressLog = [] } = await chrome.storage.local.get(["debugDump", "drops", "progressLog"]);
+  await navigator.clipboard.writeText(`progress log:\n${progressLog.join("\n")}\n\nscraped:\n${JSON.stringify(drops, null, 1)}\n\n${debugDump || "no dump yet - open the inventory page"}`);
   e.target.textContent = "Copied!";
   setTimeout(() => (e.target.textContent = "Copy debug dump"), 1500);
 });
@@ -72,3 +73,8 @@ document.getElementById("auto").addEventListener("change", async (e) => {
 });
 
 document.getElementById("autoclaim").addEventListener("change", (e) => chrome.storage.local.set({ autoClaim: e.target.checked }));
+
+document.getElementById("muteothers").addEventListener("change", async (e) => {
+  await chrome.runtime.sendMessage({ type: "setMuteOthers", value: e.target.checked });
+  render();
+});
