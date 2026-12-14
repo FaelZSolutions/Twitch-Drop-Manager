@@ -18,7 +18,8 @@ After updating the code, click the reload icon on the extension's card, then rel
 1. Open your streams, each in its own tab (`twitch.tv/channelname`).
 2. Open `twitch.tv/drops/inventory` in another tab. This is where progress is read from.
 3. Click the extension icon. Each stream shows its game, the matching campaign's drops and a progress bar.
-4. Press **FARM THIS** on a stream. That tab is focused, played and unmuted. Your other Twitch tabs are paused and muted.
+4. Press **FARM THIS** on a stream. That tab is focused, and resumed if it was paused. Your other streams keep playing, and no tab's volume or mute setting is changed.
+5. Use the slider or percent box under a stream to set its volume without switching to it. A muted tab you have never clicked in can't be unmuted from the popup (Chrome's autoplay rule).
 
 ### Linking streams to campaigns
 
@@ -30,7 +31,7 @@ Tick **Auto farm (shortest remaining first)**.
 
 - Ranks streams with unfinished drops by the soonest-to-complete drop. Offline streams are skipped.
 - Switches immediately when you turn it on, then stays on a stream until its drops are finished or it goes offline, then moves to the next. You get a notification each time it switches.
-- Each automatic switch brings that tab to the front. Progress only counts for the focused, playing tab, so this is deliberate.
+- Each automatic switch brings that tab to the front. Progress has been observed to count for the focused, playing tab, so this is deliberate.
 - If you switch to another Twitch stream yourself, that stream becomes the farmed one.
 
 ### Auto claim
@@ -43,6 +44,8 @@ While farming, the inventory tab is reloaded every 2 minutes (skipped if it is t
 
 ## Tips
 
+- Watching Twitch on a second device with the same account can interfere with drop progress. Log out there, or use another account.
+- With several streams playing, Twitch chooses which one earns drop progress.
 - In `chrome://settings/performance`, add `twitch.tv` to **Always keep these sites active**. Memory Saver can otherwise discard your background streams.
 - Your Twitch account must be linked to each game for its drops to count. The extension can't check this.
 - Muted playback in a focused window has been reported to count as watching. That is observed behaviour, not something Twitch documents, so it could change.
@@ -65,7 +68,7 @@ Drop names, campaigns and percentages are read as shown on the page. Time remain
 | `manifest.json` | Permissions and script wiring |
 | `background.js` | Tab list, farm/auto-farm logic, inventory refresh, notifications |
 | `shared.js` | Campaign matching and queue ordering (used by popup and background) |
-| `content/twitch.js` | Reads channel/game; enforces play/pause/mute on stream tabs |
+| `content/twitch.js` | Reads channel/game; keeps the farmed stream playing; sets volume on request |
 | `content/drops.js` | Scrapes the inventory page; auto claim; debug dump |
 | `popup/` | The popup UI |
 | `icons/` | Icons (`icon.svg` is the source) |

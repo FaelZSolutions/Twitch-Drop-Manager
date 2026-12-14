@@ -22,8 +22,7 @@ async function twitchTabs() {
 async function farm(tabId, { focus = true } = {}) {
   const tabs = await twitchTabs();
   for (const t of tabs) {
-    const selected = t.tabId === tabId;
-    await chrome.tabs.sendMessage(t.tabId, { type: "setPlayback", play: selected, mute: !selected }).catch(() => {});
+    await chrome.tabs.sendMessage(t.tabId, { type: "setFarming", value: t.tabId === tabId }).catch(() => {});
   }
   const target = tabs.find((t) => t.tabId === tabId);
   if (target && focus) {
@@ -56,7 +55,7 @@ chrome.storage.onChanged.addListener(async (changes) => {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "whoami") {
     chrome.storage.local.get("farmingTabId").then(({ farmingTabId }) =>
-      sendResponse({ farming: farmingTabId == null ? null : farmingTabId === sender.tab?.id }));
+      sendResponse({ farming: farmingTabId === sender.tab?.id }));
     return true;
   }
   if (msg.type === "list") {
@@ -107,7 +106,7 @@ async function onFocusChange() {
   syncing = true;
   try {
     const { farmingTabId } = await chrome.storage.local.get("farmingTabId");
-    if (farmingTabId == null) return; // farming not started: leave playback alone
+    if (farmingTabId == null) return; // farming not started
     const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (active && active.url && active.url.startsWith("https://www.twitch.tv/") && active.id !== farmingTabId) {
       const tabs = await twitchTabs();

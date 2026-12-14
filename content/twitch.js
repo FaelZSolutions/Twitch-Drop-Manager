@@ -1,5 +1,5 @@
 // Runs on every twitch.tv page. Reports channel/game/playback state and
-// obeys play/pause/mute commands from the background worker.
+// keeps the farmed stream playing. Audio changes only when the user asks for them.
 (() => {
   const RESERVED = new Set(["directory", "drops", "settings", "videos", "downloads", "turbo",
     "subscriptions", "wallet", "friends", "inventory", "search", "u", "p", "popout", "moderator"]);
@@ -22,66 +22,55 @@
       live,
       paused: video ? video.paused : null,
       muted: video ? video.muted : null,
+      volume: video ? Math.round(video.volume * 100) : null,
     };
   }
 
-  // Desired state, enforced continuously: Twitch/Chrome may pause background
-  // players, or autoplay rules may reject an unmuted play().
-  let want = null; // { play: bool, mute: bool } or null when we are not managing this tab
+  let farming = false;
 
-  function tryPlay(video) {
+  // Only the farmed stream is touched, and only to resume it. Never mutes or pauses.
+  function keepPlaying() {
+    const video = document.querySelector("video");
+    if (!farming || !video || !video.paused) return;
     video.play().catch(() => {
-      // Autoplay blocked while unmuted: fall back to the player's own button,
-      // then to muted playback (a muted playing stream still counts as watching).
       const btn = document.querySelector('[data-a-target="player-play-pause-button"]');
-      if (video.paused && btn && btn.getAttribute("data-a-player-state") === "paused") btn.click();
-      if (video.paused) { if (want) want.fellBack = true; video.muted = true; video.play().catch(() => {}); }
+      if (btn && btn.getAttribute("data-a-player-state") === "paused") btn.click();
     });
   }
 
-  // Chrome blocks unmuting (and pauses the video) until the user has interacted
-  // with this page, so before that we play muted instead of trying to unmute.
-  const canUnmute = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
+  function setFarming(value) {
+    farming = value;
+    keepPlaying();
+  }
 
-  function enforce() {
-    if (!want) return;
+  // Volume chosen in the popup. Chrome pauses a video that is unmuted before the
+  // user has interacted with its page, so report that instead of unmuting.
+  function setVolume(percent) {
     const video = document.querySelector("video");
-    if (!video) return;
-    let mute = want.mute || !!want.fellBack;
-    if (!mute && video.muted && !canUnmute()) { want.fellBack = true; mute = true; }
-    if (video.muted !== mute) {
-      video.muted = mute;
-      // Unmute rejected by autoplay policy: the browser pauses the element. Undo.
-      if (!mute && video.paused && want.play) { want.fellBack = true; video.muted = true; }
+    if (!video) return { ok: false };
+    video.volume = Math.min(100, Math.max(0, percent)) / 100;
+    if (percent > 0 && video.muted) {
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return { ok: false, blocked: true };
+      video.muted = false;
     }
-    if (want.play && video.paused) tryPlay(video);
-    if (!want.play && !video.paused) video.pause();
+    return { ok: true };
   }
 
-  // First real interaction in this tab lifts the muted fallback.
-  const onInteract = () => { if (want && want.fellBack && !want.mute) { want.fellBack = false; enforce(); } };
-  ["pointerdown", "keydown"].forEach((ev) => window.addEventListener(ev, onInteract, true));
-
-  function setPlayback({ play, mute }) {
-    want = { play: !!play, mute: !!mute };
-    enforce();
-    return !!document.querySelector("video");
-  }
-
-  // Re-apply only when focus/visibility changes (no polling).
-  const reapply = () => setTimeout(enforce, 300);
+  // Re-check only when focus/visibility changes (no polling).
+  const reapply = () => setTimeout(keepPlaying, 300);
   document.addEventListener("visibilitychange", reapply);
   window.addEventListener("focus", reapply);
   window.addEventListener("blur", reapply);
 
   // After a reload/navigation, ask whether this tab is the one being farmed.
   chrome.runtime.sendMessage({ type: "whoami" }, (r) => {
-    if (!chrome.runtime.lastError && r && r.farming != null) setPlayback({ play: r.farming, mute: !r.farming });
+    if (!chrome.runtime.lastError && r) setFarming(r.farming);
   });
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.type === "getInfo") sendResponse(getInfo());
-    else if (msg.type === "setPlayback") sendResponse({ ok: setPlayback(msg) });
-    else if (msg.type === "reapply") enforce();
+    else if (msg.type === "setFarming") setFarming(msg.value);
+    else if (msg.type === "setVolume") sendResponse(setVolume(msg.percent));
+    else if (msg.type === "reapply") keepPlaying();
   });
 })();

@@ -1,0 +1,62 @@
+const { test } = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+
+// Loads the service worker against fake stream tabs 1 and 2; records what it does to them.
+function load(store = {}) {
+  const sent = [], focused = [], on = {};
+  const event = (name) => ({ addListener: (f) => { on[name] = f; } });
+  const context = vm.createContext({
+    importScripts: (f) => vm.runInContext(read(f), context),
+    setTimeout,
+    chrome: {
+      tabs: {
+        query: async (q) => (q.active
+          ? [{ id: 2, url: "https://www.twitch.tv/b" }]
+          : [{ id: 1, windowId: 10 }, { id: 2, windowId: 10 }]),
+        sendMessage: async (id, msg) => {
+          if (msg.type === "getInfo") return { isStream: true };
+          sent.push([id, msg.type, msg.value]);
+        },
+        update: async (id) => { focused.push(id); },
+        onActivated: event("activated"),
+        onRemoved: event("removed"),
+      },
+      windows: { update: async () => {}, onFocusChanged: event("window") },
+      storage: {
+        local: { get: async () => ({ ...store }), set: async (v) => { Object.assign(store, v); } },
+        onChanged: event("storage"),
+      },
+      runtime: { onMessage: event("message"), onInstalled: event("installed"), onStartup: event("startup") },
+      alarms: { get() {}, onAlarm: event("alarm") },
+    },
+  });
+  vm.runInContext(read("background.js"), context);
+  const send = (msg, sender = {}) => new Promise((resolve) => on.message(msg, sender, resolve));
+  return { send, on, sent, focused, store };
+}
+
+test("FARM THIS only tells each stream whether it is farmed, and focuses the chosen one", async () => {
+  const bg = load();
+  await bg.send({ type: "farm", tabId: 1 });
+  assert.deepStrictEqual(bg.sent, [[1, "setFarming", true], [2, "setFarming", false]]);
+  assert.deepStrictEqual(bg.focused, [1]);
+  assert.strictEqual(bg.store.farmingTabId, 1);
+});
+
+test("switching to another stream yourself farms it without moving focus", async () => {
+  const bg = load({ farmingTabId: 1 });
+  await bg.on.activated();
+  assert.deepStrictEqual(bg.sent, [[1, "setFarming", false], [2, "setFarming", true]]);
+  assert.deepStrictEqual(bg.focused, []);
+  assert.strictEqual(bg.store.farmingTabId, 2);
+});
+
+test("whoami answers false, not farmed, before farming has started", async () => {
+  const reply = await load().send({ type: "whoami" }, { tab: { id: 1 } });
+  assert.strictEqual(reply.farming, false);
+});
